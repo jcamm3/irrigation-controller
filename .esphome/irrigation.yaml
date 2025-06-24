@@ -89,20 +89,20 @@ logger:
 # === Remote Control and Updates ===
 api:
   encryption:
-    key: "REMOVED=" # API encryption key for secure communication
+    key: !secret key
 
 # === Wi-Fi Configuration ===
 # Setting up Wi-Fi connection details and a fallback hotspot.
 ota:
   platform: esphome
-  password: "REMOVED" # OTA update password
+  password: !secret password
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
     ssid: "Irrigation Fallback Hotspot"
-    password: "REMOVED"
+    password: !secret password
 
 # === Captive Portal ===
 # For fallback access when not connected to Wi-Fi.
