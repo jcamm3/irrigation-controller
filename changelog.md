@@ -1,5 +1,18 @@
 # Changelog – Irrigation Controller
 
+## [1.4.3] – 2026-12-06
+### Fixed
+- Scheduled irrigation never started: the every-minute `on_time` trigger that runs
+  `irrigation_script1` was removed in 1.4.2. It is back.
+
+### Security
+- API encryption key, OTA password, fallback-AP password and web UI login moved to
+  `secrets.yaml` (`api_encryption_key`, `irrigation_ota_password`, `wifi_ap_password`,
+  `web_user`, `web_pass`). OTA now uses the API key (ESPHome 2026.9+); see the
+  comment in the `ota:` block for the two-step switch.
+
+---
+
 ## [1.4.2] – 2025-07-24
 ### Added
 - Seasonal Adjustment (`input_number.seasonal_adjustment_percent`) to scale zone run durations
