@@ -1,0 +1,913 @@
+#**************************************************************
+#  Project:           Irrigation Controller
+#  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
+#  Version:           1.5.0
+#  Author:            John Camm
+#  Last Updated:      2026-12-06
+#**************************************************************
+#  DESCRIPTION
+#    Three-zone irrigation controller built on ESPHome's sprinkler
+#    component, which runs the zones in order, drives the pump with
+#    the valves, and handles pause/resume and the run-time multiplier.
+#    Three daily start times, per-day enable switches, manual and
+#    forecast rain delays that survive reboots, seasonal adjustment,
+#    and pulse flow metering (flow rate, today, lifetime).
+#**************************************************************
+#  HARDWARE
+#    - [LilyGO T-Relay] ESP32 with 4 relays (pump + 3 zone valves)
+#    - [Flow meter] DFRobot SEN0550 pulse output (150 pulses/L);
+#      SEN0217 (7.5 pulses/L) supported by changing flow_multiplier
+#    - Home Assistant entities used:
+#      binary_sensor.will_it_rain_today_owm, weather.home
+#**************************************************************
+#  GPIO PIN ASSIGNMENTS
+#  ---------------------------------------------------------------------------
+#    GPIO    |   Function / Peripheral
+#  ----------|---------------------------------------------------------------
+#    GPIO4   |   Flow meter pulse input
+#    GPIO5   |   Zone 3 valve relay
+#    GPIO18  |   Zone 2 valve relay
+#    GPIO19  |   Zone 1 valve relay
+#    GPIO21  |   Pump relay
+#    GPIO25  |   Status LED (inverted)
+#  ---------------------------------------------------------------------------
+#**************************************************************
+#  USAGE NOTES
+#    - A schedule starts a full cycle (all enabled zones, in order) at
+#      its start time on enabled days, unless a rain delay is active,
+#      rain is forecast today, or "Cancel Scheduled Cycle" was used today.
+#    - Zone run time = Zone Duration x Seasonal Adjustment.
+#    - Pause closes the valves and stops the countdown; Resume continues
+#      the same zone with the time that was left.
+#    - Secrets and the OTA migration are described in README.md.
+#**************************************************************
+#  CHANGELOG: see CHANGELOG.md
+#**************************************************************
+
+substitutions:
+  # SEN0550: 150 pulses/L -> (60 s / 150) L per pulse/s x 0.264172 gal/L
+  # SEN0217: 7.5 pulses/L -> 2.113376
+  flow_multiplier: "0.1056688"
+
+# === ESPHome Core Configuration ===
+esphome:
+  name: "irrigation"
+  friendly_name: "irrigation"
+  comment: "Irrigation Controller (LilyGO T-Relay)"
+  project:
+    name: "jcamm3.irrigation-controller"
+    version: "1.5.0"
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          id(irrigation).set_multiplier(id(seasonal_adjustment_factor).state);
+          ESP_LOGI("setup", "Schedules: S1=%02d:%02d S2=%02d:%02d S3=%02d:%02d, multiplier %.2f",
+            id(irrigation_s1t).hour, id(irrigation_s1t).minute,
+            id(irrigation_s2t).hour, id(irrigation_s2t).minute,
+            id(irrigation_s3t).hour, id(irrigation_s3t).minute,
+            id(seasonal_adjustment_factor).state);
+
+# === Hardware Details ===
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# === Logging ===
+logger:
+  level: INFO
+
+# === Home Assistant API and OTA ===
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    # OTA encryption reuses the api key (ESPHome 2026.9+). Two-step migration:
+    #   1st flash: as is (the running firmware still takes a plaintext upload).
+    #   2nd flash: delete the allow_plaintext_upload line and the password line;
+    #   ESPHome prints a reminder once the device has accepted the key.
+    password: !secret irrigation_ota_password
+    encryption:
+      allow_plaintext_upload: true
+
+# === Wi-Fi and Fallback Hotspot ===
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Irrigation Fallback Hotspot"
+    password: !secret wifi_ap_password
+
+captive_portal:
+
+# === Web Server ===
+web_server:
+  version: 3
+  auth:
+    type: digest
+    username: !secret web_user
+    password: !secret web_pass
+  sorting_groups:
+    - id: irrigation_status
+      name: "🌱 Irrigation Overview"
+      sorting_weight: -55
+    - id: irrigation_usage
+      name: "💧 Water Usage"
+      sorting_weight: -50
+    - id: irrigation_control
+      name: "🟢 Manual Controls"
+      sorting_weight: -45
+    - id: irrigation_zones
+      name: "🚿 Zones"
+      sorting_weight: -40
+    - id: irrigation_duration
+      name: "⏱️ Run Duration"
+      sorting_weight: -35
+    - id: irrigation_times
+      name: "🕒 Schedules"
+      sorting_weight: -30
+    - id: irrigation_days
+      name: "📅 Active Days"
+      sorting_weight: -25
+    - id: config_settings
+      name: "⚙️ Settings"
+      sorting_weight: 40
+    - id: system_status
+      name: "📊 System"
+      sorting_weight: 50
+
+# === Time ===
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: America/New_York
+    servers:
+      - 0.pool.ntp.org
+      - 1.pool.ntp.org
+      - 2.pool.ntp.org
+    on_time:
+      # Every minute: start a full cycle when a schedule matches.
+      - seconds: 0
+        minutes: /1
+        then:
+          - script.execute: check_schedules
+      # Midnight: new watering day.
+      - seconds: 0
+        minutes: 0
+        hours: 0
+        then:
+          - lambda: |-
+              id(scheduled_irrigation_disabled_today) = false;
+              id(daily_gallons_used) = 0.0f;
+              ESP_LOGI("schedule", "Midnight: cancel flag and today's water usage reset.");
+          - component.update: water_today_gallons
+
+# === Global Variables ===
+globals:
+  - id: cycle_source                    # 0 idle, 1 manual, 2 scheduled
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: scheduled_irrigation_disabled_today
+    type: bool
+    restore_value: false
+    initial_value: 'false'
+  - id: rain24_until                    # epoch seconds; 0 = off (persisted)
+    type: uint32_t
+    restore_value: true
+    initial_value: '0'
+  - id: rain48_until
+    type: uint32_t
+    restore_value: true
+    initial_value: '0'
+  - id: total_gallons_used              # lifetime water (persisted)
+    type: float
+    restore_value: true
+    initial_value: '0.0'
+  - id: daily_gallons_used              # today's water (persisted)
+    type: float
+    restore_value: true
+    initial_value: '0.0'
+  - id: pulse_total_seen                # pulse_meter total already counted
+    type: float
+    restore_value: false
+    initial_value: '0.0'
+  - id: next_label                      # next scheduled start, for the text sensors
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: next_minutes                    # minutes until it; -1 = none
+    type: int
+    restore_value: false
+    initial_value: '-1'
+
+# === Numbers ===
+number:
+  - platform: template
+    id: seasonal_adjustment_factor
+    name: "📈 Seasonal Adjustment"
+    unit_of_measurement: "x"
+    icon: "mdi:sprout"
+    min_value: 0.5
+    max_value: 1.5
+    step: 0.05
+    initial_value: 1.0
+    mode: slider
+    optimistic: true
+    restore_value: true
+    on_value:
+      - sprinkler.set_multiplier:
+          id: irrigation
+          multiplier: !lambda return x;
+    web_server:
+      sorting_group_id: config_settings
+
+# === Status LED ===
+light:
+  - platform: status_led
+    name: "Status LED"
+    icon: "mdi:led-off"
+    id: onboard_led
+    restore_mode: ALWAYS_ON
+    pin:
+      number: GPIO25
+      mode: output
+      inverted: true
+
+# === Sprinkler Controller ===
+sprinkler:
+  - id: irrigation
+    main_switch: "🚀 Start Irrigation Cycle"
+    auto_advance_switch: "Auto Advance"
+    reverse_switch: "Reverse"
+    valve_open_delay: 5s
+    valves:
+      - valve_switch: "💧 Zone 1"
+        enable_switch: "🔁 Enable Zone 1"
+        valve_switch_id: irrigation_valve_sw1
+        pump_switch_id: irrigation_pump_sw
+        run_duration_number:
+          id: zone_1_run_duration
+          name: "Zone 1 Duration"
+          icon: "mdi:timer-outline"
+          initial_value: 60
+          min_value: 1
+          max_value: 240
+          unit_of_measurement: min
+          web_server:
+            sorting_group_id: irrigation_duration
+      - valve_switch: "💧 Zone 2"
+        enable_switch: "🔁 Enable Zone 2"
+        valve_switch_id: irrigation_valve_sw2
+        pump_switch_id: irrigation_pump_sw
+        run_duration_number:
+          id: zone_2_run_duration
+          name: "Zone 2 Duration"
+          icon: "mdi:timer-outline"
+          initial_value: 60
+          min_value: 1
+          max_value: 240
+          unit_of_measurement: min
+          web_server:
+            sorting_group_id: irrigation_duration
+      - valve_switch: "💧 Zone 3"
+        enable_switch: "🔁 Enable Zone 3"
+        valve_switch_id: irrigation_valve_sw3
+        pump_switch_id: irrigation_pump_sw
+        run_duration_number:
+          id: zone_3_run_duration
+          name: "Zone 3 Duration"
+          icon: "mdi:timer-outline"
+          initial_value: 60
+          min_value: 1
+          max_value: 240
+          unit_of_measurement: min
+          web_server:
+            sorting_group_id: irrigation_duration
+
+# === Switches ===
+switch:
+  # --- Relays (driven by the sprinkler controller) ---
+  - platform: gpio
+    id: irrigation_pump_sw
+    pin: GPIO21
+    restore_mode: ALWAYS_OFF
+    name: "🟢 Pump Control"
+    icon: "mdi:water-pump"
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: gpio
+    id: irrigation_valve_sw1
+    pin: GPIO19
+    restore_mode: ALWAYS_OFF
+    name: "Zone 1 Valve"
+    icon: "mdi:sprinkler"
+    web_server:
+      sorting_group_id: irrigation_zones
+  - platform: gpio
+    id: irrigation_valve_sw2
+    pin: GPIO18
+    restore_mode: ALWAYS_OFF
+    name: "Zone 2 Valve"
+    icon: "mdi:sprinkler"
+    web_server:
+      sorting_group_id: irrigation_zones
+  - platform: gpio
+    id: irrigation_valve_sw3
+    pin: GPIO5
+    restore_mode: ALWAYS_OFF
+    name: "Zone 3 Valve"
+    icon: "mdi:sprinkler"
+    web_server:
+      sorting_group_id: irrigation_zones
+
+  # --- Days of the week ---
+  - platform: template
+    id: irrigation_sunday
+    name: "📅 Sunday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_monday
+    name: "📅 Monday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_tuesday
+    name: "📅 Tuesday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_wednesday
+    name: "📅 Wednesday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_thursday
+    name: "📅 Thursday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_friday
+    name: "📅 Friday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+  - platform: template
+    id: irrigation_saturday
+    name: "📅 Saturday"
+    icon: "mdi:calendar-range"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_days
+
+  # --- Schedule enables ---
+  - platform: template
+    id: irrigation_schedule1_enabled
+    name: "🕒 Enable Schedule 1"
+    icon: "mdi:clock-outline"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_times
+  - platform: template
+    id: irrigation_schedule2_enabled
+    name: "🕒 Enable Schedule 2"
+    icon: "mdi:clock-outline"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_times
+  - platform: template
+    id: irrigation_schedule3_enabled
+    name: "🕒 Enable Schedule 3"
+    icon: "mdi:clock-outline"
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    optimistic: true
+    web_server:
+      sorting_group_id: irrigation_times
+
+  # --- Rain delays (expiry time persisted, so they survive a reboot) ---
+  - platform: template
+    id: irrigation_raindelay_24h_enabled
+    name: "🌧️ Rain Delay 24h"
+    icon: "mdi:weather-cloudy-clock"
+    lambda: |-
+      auto now = id(sntp_time).now();
+      return now.is_valid() && (uint32_t) now.timestamp < id(rain24_until);
+    turn_on_action:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) { ESP_LOGW("rain", "Clock not set; rain delay not started."); return; }
+          id(rain24_until) = now.timestamp + 24 * 3600;
+          ESP_LOGI("rain", "24 h rain delay started.");
+    turn_off_action:
+      - lambda: id(rain24_until) = 0;
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: template
+    id: irrigation_raindelay_48h_enabled
+    name: "🌧️ Rain Delay 48h"
+    icon: "mdi:weather-cloudy-clock"
+    lambda: |-
+      auto now = id(sntp_time).now();
+      return now.is_valid() && (uint32_t) now.timestamp < id(rain48_until);
+    turn_on_action:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) { ESP_LOGW("rain", "Clock not set; rain delay not started."); return; }
+          id(rain48_until) = now.timestamp + 48 * 3600;
+          ESP_LOGI("rain", "48 h rain delay started.");
+    turn_off_action:
+      - lambda: id(rain48_until) = 0;
+    web_server:
+      sorting_group_id: irrigation_control
+
+  # --- Manual controls ---
+  - platform: template
+    name: "Cancel Scheduled Cycle"
+    id: cancel_scheduled_cycle
+    icon: "mdi:calendar-remove"
+    lambda: return id(scheduled_irrigation_disabled_today);
+    turn_on_action:
+      - lambda: |-
+          id(scheduled_irrigation_disabled_today) = true;
+          ESP_LOGI("schedule", "Scheduled cycles cancelled for the rest of today.");
+      - if:
+          condition:
+            lambda: return id(cycle_source) == 2;
+          then:
+            - sprinkler.shutdown: irrigation
+            - lambda: id(cycle_source) = 0;
+    turn_off_action:
+      - lambda: id(scheduled_irrigation_disabled_today) = false;
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: template
+    name: "Pause Irrigation"
+    id: pause_irrigation
+    icon: "mdi:pause-circle"
+    lambda: return id(irrigation).paused_valve().has_value();
+    turn_on_action:
+      - sprinkler.pause: irrigation
+      - logger.log: "Irrigation paused."
+    turn_off_action:
+      - sprinkler.resume: irrigation
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: template
+    name: "Resume Irrigation"
+    id: resume_irrigation
+    icon: "mdi:play-circle"
+    lambda: return false;
+    turn_on_action:
+      - sprinkler.resume: irrigation
+      - logger.log: "Irrigation resumed."
+    web_server:
+      sorting_group_id: irrigation_control
+
+# === Buttons ===
+button:
+  - platform: template
+    name: "Start Manual Cycle"
+    id: irrigation_manual_cycle_btn
+    icon: "mdi:play-circle"
+    on_press:
+      - lambda: |-
+          id(cycle_source) = 1;
+          ESP_LOGI("manual", "Manual full cycle started.");
+      - sprinkler.start_full_cycle: irrigation
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: template
+    name: "Cancel Manual Cycle"
+    id: manual_irrigation_cancel_btn
+    icon: "mdi:cancel"
+    on_press:
+      - sprinkler.shutdown: irrigation
+      - lambda: |-
+          id(cycle_source) = 0;
+          ESP_LOGI("manual", "Irrigation stopped.");
+    web_server:
+      sorting_group_id: irrigation_control
+  - platform: template
+    name: "Reset Water Usage Lifetime"
+    id: reset_lifetime_usage
+    icon: "mdi:counter"
+    entity_category: config
+    on_press:
+      - lambda: id(total_gallons_used) = 0.0f;
+      - component.update: water_total_gallons
+    web_server:
+      sorting_group_id: irrigation_usage
+  - platform: template
+    name: "Reset Today's Water Usage"
+    id: reset_daily_usage
+    icon: "mdi:counter"
+    entity_category: config
+    on_press:
+      - lambda: id(daily_gallons_used) = 0.0f;
+      - component.update: water_today_gallons
+    web_server:
+      sorting_group_id: irrigation_usage
+
+# === Schedule start times ===
+datetime:
+  - platform: template
+    name: "Schedule 1 Start Time"
+    entity_category: config
+    id: irrigation_s1t
+    icon: "mdi:clock"
+    type: time
+    optimistic: true
+    restore_value: true
+    web_server:
+      sorting_group_id: irrigation_times
+  - platform: template
+    name: "Schedule 2 Start Time"
+    entity_category: config
+    id: irrigation_s2t
+    icon: "mdi:clock"
+    type: time
+    optimistic: true
+    restore_value: true
+    web_server:
+      sorting_group_id: irrigation_times
+  - platform: template
+    name: "Schedule 3 Start Time"
+    entity_category: config
+    id: irrigation_s3t
+    icon: "mdi:clock"
+    type: time
+    optimistic: true
+    restore_value: true
+    web_server:
+      sorting_group_id: irrigation_times
+
+# === Sensors ===
+sensor:
+  - platform: pulse_meter
+    pin: GPIO4
+    name: "Water Flow Rate"
+    id: water_flow_rate
+    unit_of_measurement: "gal/min"
+    icon: "mdi:water-pump"
+    timeout: 10s
+    accuracy_decimals: 2
+    filters:
+      - multiply: ${flow_multiplier}
+    total:
+      id: pulse_total               # gallons since boot (resets on restart)
+      internal: true
+      unit_of_measurement: "gal"
+      accuracy_decimals: 2
+      filters:
+        - multiply: ${flow_multiplier}
+    web_server:
+      sorting_group_id: irrigation_usage
+  - platform: template
+    name: "Total Gallons Used"
+    id: water_total_gallons
+    icon: "mdi:waves"
+    unit_of_measurement: "gal"
+    device_class: water
+    state_class: total_increasing
+    accuracy_decimals: 2
+    update_interval: 60s
+    lambda: return id(total_gallons_used);
+    web_server:
+      sorting_group_id: irrigation_usage
+  - platform: template
+    name: "Total Gallons Today"
+    id: water_today_gallons
+    icon: "mdi:waves"
+    unit_of_measurement: "gal"
+    device_class: water
+    state_class: total_increasing
+    accuracy_decimals: 2
+    update_interval: 60s
+    lambda: return id(daily_gallons_used);
+    web_server:
+      sorting_group_id: irrigation_usage
+
+# === Binary Sensors ===
+binary_sensor:
+  - platform: template
+    id: irrigation_running
+    name: "Irrigation Running"
+    icon: "mdi:pulse"
+    device_class: running
+    lambda: return id(irrigation).active_valve().has_value();
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Flow Active"
+    id: flow_active
+    icon: "mdi:pulse"
+    device_class: running
+    lambda: return id(water_flow_rate).state > 0.1;
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: homeassistant
+    name: "Rain Forecast Today"
+    entity_id: binary_sensor.will_it_rain_today_owm
+    id: rain_forecast_today
+    web_server:
+      sorting_group_id: irrigation_status
+
+# === Text Sensors ===
+text_sensor:
+  - platform: homeassistant
+    name: "Weather Condition"
+    entity_id: weather.home
+    id: weather_condition
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Irrigation Daily Summary"
+    id: irrigation_daily_summary
+    icon: "mdi:calendar-today"
+    update_interval: 30s
+    lambda: |-
+      auto now = id(sntp_time).now();
+      if (!now.is_valid()) return {"Waiting for time sync..."};
+      static const char *const DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+      bool day_on[7] = {id(irrigation_sunday).state, id(irrigation_monday).state,
+                        id(irrigation_tuesday).state, id(irrigation_wednesday).state,
+                        id(irrigation_thursday).state, id(irrigation_friday).state,
+                        id(irrigation_saturday).state};
+      int dow = now.day_of_week - 1;   // ESPTime: 1 = Sunday
+      char buf[256];
+      std::string s = std::string("Today (") + DAYS[dow] + "): " +
+                      (day_on[dow] ? "watering day" : "not a watering day");
+      if (id(scheduled_irrigation_disabled_today)) s += ", schedules cancelled";
+      bool rain = id(irrigation_raindelay_24h_enabled).state || id(irrigation_raindelay_48h_enabled).state;
+      if (rain) s += "\nRain delay active";
+      else if (id(rain_forecast_today).state) s += "\nRain forecast: schedules skipped today";
+      auto active = id(irrigation).active_valve();
+      auto paused = id(irrigation).paused_valve();
+      if (active.has_value()) {
+        snprintf(buf, sizeof(buf), "\nNow: Zone %u (%s)", (unsigned) active.value() + 1,
+                 id(cycle_source) == 2 ? "scheduled" : "manual");
+        s += buf;
+      } else if (paused.has_value()) {
+        snprintf(buf, sizeof(buf), "\nPaused at Zone %u", (unsigned) paused.value() + 1);
+        s += buf;
+      } else {
+        s += "\nNext: " + (id(next_minutes) < 0 ? std::string("no active schedules") : id(next_label));
+      }
+      snprintf(buf, sizeof(buf), "\nWater today %.1f gal, lifetime %.0f gal",
+               id(daily_gallons_used), id(total_gallons_used));
+      s += buf;
+      return s;
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Next Scheduled Event"
+    icon: "mdi:calendar-clock"
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: |-
+      if (id(irrigation).active_valve().has_value()) return {"Cycle running"};
+      if (id(next_minutes) < 0) return {"No Active Schedules"};
+      return id(next_label);
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Next Irrigation Countdown"
+    icon: "mdi:clock-start"
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: |-
+      if (id(irrigation).active_valve().has_value()) return {"Cycle running"};
+      int m = id(next_minutes);
+      if (m < 0) return {"No Active Schedules"};
+      char buf[32];
+      if (m >= 1440) snprintf(buf, sizeof(buf), "Next in %dd %dh %02dm", m / 1440, (m % 1440) / 60, m % 60);
+      else snprintf(buf, sizeof(buf), "Next in %dh %02dm", m / 60, m % 60);
+      return {buf};
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Rain Delay Status"
+    icon: "mdi:weather-pouring"
+    update_interval: 30s
+    lambda: |-
+      if (id(irrigation_raindelay_48h_enabled).state) return {"48h Delay Active"};
+      if (id(irrigation_raindelay_24h_enabled).state) return {"24h Delay Active"};
+      return {"No Rain Delay"};
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Forecast Rain Delay"
+    icon: "mdi:weather-pouring"
+    update_interval: 30s
+    lambda: |-
+      if (id(rain_forecast_today).state) return {"☔ Rain forecast today"};
+      return {"—"};
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Current Active Zone"
+    icon: "mdi:sprinkler-variant"
+    update_interval: 1s
+    lambda: |-
+      auto v = id(irrigation).active_valve();
+      if (!v.has_value()) return {"None"};
+      char buf[12];
+      snprintf(buf, sizeof(buf), "Zone %u", (unsigned) v.value() + 1);
+      return {buf};
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Active Zone Time Remaining"
+    id: active_zone_time_remaining_text
+    icon: "mdi:clock-digital"
+    update_interval: 1s
+    lambda: |-
+      auto r = id(irrigation).time_remaining_active_valve();
+      if (!r.has_value()) return {"00:00"};
+      char buf[12];
+      snprintf(buf, sizeof(buf), "%02u:%02u", (unsigned) (r.value() / 60), (unsigned) (r.value() % 60));
+      return {buf};
+    web_server:
+      sorting_group_id: irrigation_status
+  - platform: template
+    name: "Irrigation Status"
+    id: irrigation_mode
+    icon: "mdi:water-pump"
+    update_interval: 1s
+    lambda: |-
+      if (id(irrigation).paused_valve().has_value()) return {"Paused"};
+      if (!id(irrigation).active_valve().has_value()) return {"Idle"};
+      return {id(cycle_source) == 2 ? "Scheduled" : "Manual"};
+    web_server:
+      sorting_group_id: irrigation_status
+
+# === Scripts ===
+script:
+  # Runs every minute: start a full cycle if a schedule matches now.
+  - id: check_schedules
+    then:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) return;
+          bool day_on[7] = {id(irrigation_sunday).state, id(irrigation_monday).state,
+                            id(irrigation_tuesday).state, id(irrigation_wednesday).state,
+                            id(irrigation_thursday).state, id(irrigation_friday).state,
+                            id(irrigation_saturday).state};
+          if (!day_on[now.day_of_week - 1]) return;
+          bool match = (id(irrigation_schedule1_enabled).state && now.hour == id(irrigation_s1t).hour && now.minute == id(irrigation_s1t).minute)
+                    || (id(irrigation_schedule2_enabled).state && now.hour == id(irrigation_s2t).hour && now.minute == id(irrigation_s2t).minute)
+                    || (id(irrigation_schedule3_enabled).state && now.hour == id(irrigation_s3t).hour && now.minute == id(irrigation_s3t).minute);
+          if (!match) return;
+          if (id(scheduled_irrigation_disabled_today)) { ESP_LOGI("schedule", "Skipped: cancelled for today."); return; }
+          if (id(irrigation_raindelay_24h_enabled).state || id(irrigation_raindelay_48h_enabled).state) { ESP_LOGI("schedule", "Skipped: rain delay."); return; }
+          if (id(rain_forecast_today).state) { ESP_LOGI("schedule", "Skipped: rain forecast today."); return; }
+          if (id(irrigation).active_valve().has_value() || id(irrigation).paused_valve().has_value()) { ESP_LOGI("schedule", "Skipped: a cycle is already running or paused."); return; }
+          ESP_LOGI("schedule", "Starting scheduled full cycle.");
+          id(cycle_source) = 2;
+          id(irrigation).start_full_cycle();
+
+# === Main Logic ===
+interval:
+  # Next scheduled start (looks up to 7 days ahead, honouring the day switches)
+  - interval: 30s
+    then:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) { id(next_minutes) = -1; return; }
+          static const char *const DAYS[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+          bool day_on[7] = {id(irrigation_sunday).state, id(irrigation_monday).state,
+                            id(irrigation_tuesday).state, id(irrigation_wednesday).state,
+                            id(irrigation_thursday).state, id(irrigation_friday).state,
+                            id(irrigation_saturday).state};
+          struct { bool on; int h; int m; } sched[3] = {
+            {id(irrigation_schedule1_enabled).state, id(irrigation_s1t).hour, id(irrigation_s1t).minute},
+            {id(irrigation_schedule2_enabled).state, id(irrigation_s2t).hour, id(irrigation_s2t).minute},
+            {id(irrigation_schedule3_enabled).state, id(irrigation_s3t).hour, id(irrigation_s3t).minute}};
+          int now_min = now.hour * 60 + now.minute;
+          int best = -1, best_s = 0, best_d = 0;
+          for (int d = 0; d < 8; d++) {
+            int dow = (now.day_of_week - 1 + d) % 7;
+            if (!day_on[dow]) continue;
+            for (int s = 0; s < 3; s++) {
+              if (!sched[s].on) continue;
+              int mins = d * 1440 + sched[s].h * 60 + sched[s].m - now_min;
+              if (mins <= 0) continue;
+              if (best < 0 || mins < best) { best = mins; best_s = s; best_d = dow; }
+            }
+          }
+          id(next_minutes) = best;
+          if (best >= 0) {
+            char buf[40];
+            snprintf(buf, sizeof(buf), "Schedule %d, %s %02d:%02d", best_s + 1, DAYS[best_d],
+                     sched[best_s].h, sched[best_s].m);
+            id(next_label) = buf;
+          }
+  # Water usage: add the pulse meter's new gallons to today and lifetime
+  - interval: 10s
+    then:
+      - lambda: |-
+          float cur = id(pulse_total).state;
+          if (std::isnan(cur)) return;
+          if (cur < id(pulse_total_seen)) id(pulse_total_seen) = 0.0f;   // meter restarted
+          float delta = cur - id(pulse_total_seen);
+          id(pulse_total_seen) = cur;
+          if (delta > 0.0f) {
+            id(total_gallons_used) += delta;
+            id(daily_gallons_used) += delta;
+          }
+  # Clear the cycle source once the controller is idle
+  - interval: 5s
+    then:
+      - lambda: |-
+          if (!id(irrigation).active_valve().has_value() && !id(irrigation).paused_valve().has_value())
+            id(cycle_source) = 0;
+          else if (id(cycle_source) == 0)
+            id(cycle_source) = 1;   // started from the sprinkler's own main switch
+
+# === System (identical in every jcamm3 ESPHome project) ===
+packages:
+  system:
+    binary_sensor:
+      - platform: status
+        name: "Status"
+        web_server:
+          sorting_group_id: system_status
+    button:
+      - platform: restart
+        name: "Restart"
+        web_server:
+          sorting_group_id: system_status
+    sensor:
+      - platform: uptime
+        name: "Uptime"
+        id: uptime_s
+        update_interval: 60s
+        web_server:
+          sorting_group_id: system_status
+      - platform: wifi_signal
+        name: "WiFi Signal"
+        update_interval: 60s
+        web_server:
+          sorting_group_id: system_status
+      - platform: internal_temperature
+        name: "Internal Temperature"
+        unit_of_measurement: "°F"
+        accuracy_decimals: 0
+        filters:
+          - filter_out: nan
+          - lambda: return x * (9.0/5.0) + 32.0;
+        web_server:
+          sorting_group_id: system_status
+    text_sensor:
+      - platform: uptime
+        name: "Uptime (formatted)"
+        web_server:
+          sorting_group_id: system_status
+      - platform: wifi_info
+        ip_address:
+          name: "IP Address"
+          web_server:
+            sorting_group_id: system_status
+        ssid:
+          name: "Connected SSID"
+          web_server:
+            sorting_group_id: system_status
+      - platform: version
+        name: "ESPHome Version"
+        hide_timestamp: true
+        web_server:
+          sorting_group_id: system_status

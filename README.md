@@ -1,52 +1,66 @@
 # Irrigation Controller
 
-## Overview
+A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is built on ESPHome's sprinkler component, which runs the zones in order, drives the pump with the valves, and handles pause/resume and the run-time multiplier. Schedules, rain delays and water metering are configurable from the web UI or Home Assistant.
 
-An ESPHome-powered irrigation controller with:
-- 3 irrigation zones (independent runtime + day scheduling)
-- Manual + scheduled cycle control
-- Seasonal adjustment scaling
-- Real-time countdown & mode reporting
-- Pulse-based water usage tracking (flow rate, daily, total)
-- Rain delay support (manual + OpenWeatherMap forecast)
+**Version 1.5.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
-## Key Features
+## Features
 
-- 🌧️ Forecast-based Rain Delay via OWM
-- 🕒 Multi-time Daily Schedule per Zone
-- 💧 Water Flow Metering (gallons/min, daily, lifetime)
-- 📊 Daily Irrigation Summary Text Sensor
-- 🟡 Manual Cycle Controls + Pause/Resume
-- 📡 Web + OTA + Home Assistant Integration
+- 3 zones with their own run time (1–240 min) and enable switch, plus a shared pump relay
+- 3 daily start times, each with its own enable switch, on the days of the week you choose
+- **Seasonal Adjustment** (0.5–1.5×) scales every zone's run time
+- Manual cycle start/stop, **Pause** / **Resume** that keep the remaining zone time
+- 24 h and 48 h rain delays that survive a reboot, and automatic skipping when Home Assistant forecasts rain
+- Pulse flow meter: flow rate, gallons today and lifetime gallons (kept across reboots)
+- Daily summary, next scheduled start, countdown and active-zone time remaining
+- Web interface (ESPHome web server v3) and encrypted Home Assistant API and OTA
 
-## Setup
+## Hardware
 
-1. Flash `irrigation.yaml` to LilyGO T-Relay board.
-2. Ensure OpenWeatherMap integration is available in Home Assistant.
-3. Install `rain_forecast_openweathermap.yaml` package.
-4. Calibrate flow sensor (pulses/gal) as needed.
-5. Optional: Add Lovelace dashboard cards for summary and water graphing.
+| Component | Details |
+|---|---|
+| Controller | LilyGO T-Relay (ESP32, 4 relays) |
+| Valves | 3 solenoid valves (12 V or 24 V) |
+| Pump | Pump relay or contactor on the 4th relay |
+| Flow meter | DFRobot SEN0550 (150 pulses/L); SEN0217 supported by changing `flow_multiplier` |
+| Home Assistant | `binary_sensor.will_it_rain_today_owm` (OpenWeatherMap) and `weather.home` |
 
-## Secrets
+## Wiring
 
-Add these to your ESPHome `secrets.yaml` (nothing sensitive lives in this repo):
+| Signal | GPIO | Notes |
+|---|---|---|
+| Pump relay | GPIO21 | |
+| Zone 1 valve relay | GPIO19 | |
+| Zone 2 valve relay | GPIO18 | |
+| Zone 3 valve relay | GPIO5 | |
+| Flow meter pulses | GPIO4 | |
+| Status LED | GPIO25 | Inverted |
 
-```yaml
-wifi_ssid: "YourSSID"
-wifi_password: "YourWiFiPassword"
-api_encryption_key: "base64 key from https://esphome.io/components/api/"   # also used for OTA
-wifi_ap_password: "fallback-hotspot-password"
-web_user: "admin"
-web_pass: "web-ui-password"
-irrigation_ota_password: "current-ota-password"  # first migration install only
-```
+## Getting Started
 
-**Moving an existing device to OTA encryption (ESPHome 2026.9+):** the first
-install as shipped still answers the old firmware's OTA password. After it
-succeeds, delete `allow_plaintext_upload` (and `password`, if present) from the
-`ota:` block and install once more. Home Assistant will then ask for the new
-API key.
+1. Copy `irrigation.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant). Fonts are downloaded from Google Fonts when it compiles, so nothing else is needed.
+2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to your `secrets.yaml`.
+3. Install from the ESPHome dashboard (USB the first time, then over the air).
+4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Irrigation Fallback Hotspot**.
+5. Set the zone durations, start times and active days (below).
 
-## Version History
+**Moving an existing device to OTA encryption.** Updates are encrypted with the API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`, plus its current OTA password). After it succeeds, delete `allow_plaintext_upload` and `password` from the `ota:` block and install again. Home Assistant asks for the new API key after the first install.
 
-See `CHANGELOG.md` for details.
+## Scheduling
+
+At each enabled start time on an enabled day, the controller starts a full cycle: every enabled zone in order, each for *Zone Duration × Seasonal Adjustment*. A start is skipped, with the reason in the log, when:
+
+- a 24 h or 48 h rain delay is on,
+- Home Assistant forecasts rain today,
+- **Cancel Scheduled Cycle** was used today (it resets at midnight), or
+- a cycle is already running or paused.
+
+**Pause Irrigation** closes the valves and freezes the timer; **Resume Irrigation** reopens the same zone for the time that was left. **Start Manual Cycle** and **Cancel Manual Cycle** start and stop a full cycle at any time.
+
+## Water Metering
+
+**Water Flow Rate** comes from the pulse meter. **Total Gallons Today** resets at midnight and **Total Gallons Used** is the lifetime total; both are saved on the device, so a reboot doesn't lose them. Each has a reset button under **💧 Water Usage**. To use a different flow meter, change `flow_multiplier` at the top of `irrigation.yaml`.
+
+## License
+
+MIT — see [LICENSE](LICENSE). © 2025–2026 John Camm
