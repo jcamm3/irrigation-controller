@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.3 — 2026-12-08
+
+### Changed
+- Secrets use the names the ESPHome dashboard writes: `irrigation_controller__encryption_key` and `irrigation_controller__ota_password`.
+
 ## v1.5.2 — 2026-12-08
 
 ### Changed

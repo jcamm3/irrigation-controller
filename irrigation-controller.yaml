@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Irrigation Controller
 #  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
-#  Version:           1.5.2
+#  Version:           1.5.3
 #  Author:            John Camm
 #  Last Updated:      2026-12-08
 #**************************************************************
@@ -56,7 +56,7 @@ esphome:
   comment: "Irrigation Controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.2"
+    version: "1.5.3"
   on_boot:
     priority: -100
     then:
@@ -81,7 +81,7 @@ logger:
 # === Home Assistant API and OTA ===
 api:
   encryption:
-    key: !secret irrigation_controller_api_key
+    key: !secret irrigation_controller__encryption_key
 
 ota:
   - platform: esphome
@@ -89,7 +89,7 @@ ota:
     #   1st flash: as is (the running firmware still takes a plaintext upload).
     #   2nd flash: delete the allow_plaintext_upload line and the password line;
     #   ESPHome prints a reminder once the device has accepted the key.
-    password: !secret irrigation_controller_ota_password
+    password: !secret irrigation_controller__ota_password
     encryption:
       allow_plaintext_upload: true
 
