@@ -2,7 +2,7 @@
 
 A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is built on ESPHome's sprinkler component, which runs the zones in order, drives the pump with the valves, and handles pause/resume and the run-time multiplier. Schedules, rain delays and water metering are configurable from the web UI or Home Assistant.
 
-**Version 1.5.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.5.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
@@ -38,8 +38,8 @@ A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is bu
 
 ## Getting Started
 
-1. Copy `irrigation.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant). Fonts are downloaded from Google Fonts when it compiles, so nothing else is needed.
-2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to your `secrets.yaml`.
+1. Copy `irrigation-controller.yaml` into your ESPHome config folder (`/config/esphome/` on Home Assistant), and the shared files from [esphome-common](https://github.com/jcamm3/esphome-common) into its `common/` folder (once per Home Assistant). Fonts are downloaded from Google Fonts when it compiles.
+2. Add the keys from [`secrets.example.yaml`](secrets.example.yaml) to that Home Assistant's `secrets.yaml`.
 3. Install from the ESPHome dashboard (USB the first time, then over the air).
 4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Irrigation Fallback Hotspot**.
 5. Set the zone durations, start times and active days (below).
@@ -59,7 +59,7 @@ At each enabled start time on an enabled day, the controller starts a full cycle
 
 ## Water Metering
 
-**Water Flow Rate** comes from the pulse meter. **Total Gallons Today** resets at midnight and **Total Gallons Used** is the lifetime total; both are saved on the device, so a reboot doesn't lose them. Each has a reset button under **💧 Water Usage**. To use a different flow meter, change `flow_multiplier` at the top of `irrigation.yaml`.
+**Water Flow Rate** comes from the pulse meter. **Total Gallons Today** resets at midnight and **Total Gallons Used** is the lifetime total; both are saved on the device, so a reboot doesn't lose them. Each has a reset button under **💧 Water Usage**. To use a different flow meter, change `flow_multiplier` at the top of `irrigation-controller.yaml`.
 
 ## License
 

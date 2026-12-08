@@ -1,9 +1,9 @@
 #**************************************************************
 #  Project:           Irrigation Controller
 #  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
-#  Version:           1.5.0
+#  Version:           1.5.1
 #  Author:            John Camm
-#  Last Updated:      2026-12-06
+#  Last Updated:      2026-12-08
 #**************************************************************
 #  DESCRIPTION
 #    Three-zone irrigation controller built on ESPHome's sprinkler
@@ -51,12 +51,12 @@ substitutions:
 
 # === ESPHome Core Configuration ===
 esphome:
-  name: "irrigation"
-  friendly_name: "irrigation"
-  comment: "Irrigation Controller (LilyGO T-Relay)"
+  name: "irrigation-controller"
+  friendly_name: "Irrigation Controller"
+  comment: "Irrigation Controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.0"
+    version: "1.5.1"
   on_boot:
     priority: -100
     then:
@@ -103,13 +103,12 @@ wifi:
 
 captive_portal:
 
+packages:
+  web_ui: !include common/web_ui.yaml
+  system: !include common/system.yaml
+
 # === Web Server ===
 web_server:
-  version: 3
-  auth:
-    type: digest
-    username: !secret web_user
-    password: !secret web_pass
   sorting_groups:
     - id: irrigation_status
       name: "🌱 Irrigation Overview"
@@ -135,9 +134,6 @@ web_server:
     - id: config_settings
       name: "⚙️ Settings"
       sorting_weight: 40
-    - id: system_status
-      name: "📊 System"
-      sorting_weight: 50
 
 # === Time ===
 time:
@@ -857,57 +853,3 @@ interval:
             id(cycle_source) = 0;
           else if (id(cycle_source) == 0)
             id(cycle_source) = 1;   // started from the sprinkler's own main switch
-
-# === System (identical in every jcamm3 ESPHome project) ===
-packages:
-  system:
-    binary_sensor:
-      - platform: status
-        name: "Status"
-        web_server:
-          sorting_group_id: system_status
-    button:
-      - platform: restart
-        name: "Restart"
-        web_server:
-          sorting_group_id: system_status
-    sensor:
-      - platform: uptime
-        name: "Uptime"
-        id: uptime_s
-        update_interval: 60s
-        web_server:
-          sorting_group_id: system_status
-      - platform: wifi_signal
-        name: "WiFi Signal"
-        update_interval: 60s
-        web_server:
-          sorting_group_id: system_status
-      - platform: internal_temperature
-        name: "Internal Temperature"
-        unit_of_measurement: "°F"
-        accuracy_decimals: 0
-        filters:
-          - filter_out: nan
-          - lambda: return x * (9.0/5.0) + 32.0;
-        web_server:
-          sorting_group_id: system_status
-    text_sensor:
-      - platform: uptime
-        name: "Uptime (formatted)"
-        web_server:
-          sorting_group_id: system_status
-      - platform: wifi_info
-        ip_address:
-          name: "IP Address"
-          web_server:
-            sorting_group_id: system_status
-        ssid:
-          name: "Connected SSID"
-          web_server:
-            sorting_group_id: system_status
-      - platform: version
-        name: "ESPHome Version"
-        hide_timestamp: true
-        web_server:
-          sorting_group_id: system_status
