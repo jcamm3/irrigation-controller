@@ -2,7 +2,7 @@
 
 A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is built on ESPHome's sprinkler component, which runs the zones in order, drives the pump with the valves, and handles pause/resume and the run-time multiplier. Schedules, rain delays and water metering are configurable from the web UI or Home Assistant.
 
-**Version 1.5.1** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.5.2** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
@@ -44,7 +44,7 @@ A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is bu
 4. Open `http://<device-ip>` (digest login with `web_user` / `web_pass`) or adopt the device in Home Assistant. If Wi-Fi fails, the device starts a fallback hotspot named **Irrigation Fallback Hotspot**.
 5. Set the zone durations, start times and active days (below).
 
-**Moving an existing device to OTA encryption.** Updates are encrypted with the API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`, plus its current OTA password). After it succeeds, delete `allow_plaintext_upload` and `password` from the `ota:` block and install again. Home Assistant asks for the new API key after the first install.
+**Moving an existing device to OTA encryption.** Updates are encrypted with the device's API key. A device still running older firmware needs one install as shipped (`allow_plaintext_upload: true`, plus its current OTA password). After it succeeds, delete `allow_plaintext_upload` and `password` from the `ota:` block and install again. If `irrigation_controller_api_key` holds a new key (not the one the device runs now), Home Assistant asks for it after the first install.
 
 ## Scheduling
 

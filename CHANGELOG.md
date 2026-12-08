@@ -2,6 +2,12 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.2 — 2026-12-08
+
+### Changed
+- The API key comes from this device's own secret, `irrigation_controller_api_key`, instead of the shared `api_encryption_key`. OTA updates are encrypted with the same key.
+- The OTA password secret is renamed `irrigation_controller_ota_password` (was `irrigation_ota_password`), so every secret starts with the device name.
+
 ## v1.5.1 — 2026-12-08
 
 ### Changed
