@@ -2,6 +2,18 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.7.0 — 2026-12-11
+
+### Changed
+- **Irrigation Status** now shows the zone and time left ("Zone 2 · 12:34 left (Manual)"); Current Active Zone and Active Zone Time Remaining are gone.
+- **Next Irrigation** replaces Next Scheduled Event and Next Irrigation Countdown ("Mon 06:00 (in 1d 2h 05m)").
+- Removed Resume Irrigation (turning Pause off resumes), Rain Delay Status and Forecast Rain Delay (the rain delay switches and Rain Forecast Today show the same).
+- Hidden (still in the firmware): Zone 1–3 Valve and Pump Control (raw relays the sprinkler drives) and the sprinkler's Start Irrigation Cycle switch (Start / Cancel Manual Cycle remain).
+- Needs esphome-common v2.1.0.
+
+### Upgrading
+- Removed entities stay in Home Assistant as unavailable; delete them from the device page.
+
 ## v1.6.0 — 2026-12-11
 
 ### Changed

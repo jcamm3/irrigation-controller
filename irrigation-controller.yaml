@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.6.0"
+    version: "1.7.0"
   on_boot:
     priority: -100
     then:
@@ -221,8 +221,7 @@ sprinkler:
   - id: irrigation
     main_switch:
       name: "Start Irrigation Cycle"
-      web_server:
-        sorting_group_id: common_controls
+      internal: true   # use Start / Cancel Manual Cycle (they track manual vs scheduled)
     auto_advance_switch:
       name: "Auto Advance"
       web_server:
@@ -302,33 +301,29 @@ switch:
     pin: GPIO21
     restore_mode: ALWAYS_OFF
     name: "Pump Control"
+    internal: true
     icon: "mdi:water-pump"
-    web_server:
-      sorting_group_id: common_controls
   - platform: gpio
     id: irrigation_valve_sw1
     pin: GPIO19
     restore_mode: ALWAYS_OFF
     name: "Zone 1 Valve"
+    internal: true
     icon: "mdi:sprinkler"
-    web_server:
-      sorting_group_id: zones
   - platform: gpio
     id: irrigation_valve_sw2
     pin: GPIO18
     restore_mode: ALWAYS_OFF
     name: "Zone 2 Valve"
+    internal: true
     icon: "mdi:sprinkler"
-    web_server:
-      sorting_group_id: zones
   - platform: gpio
     id: irrigation_valve_sw3
     pin: GPIO5
     restore_mode: ALWAYS_OFF
     name: "Zone 3 Valve"
+    internal: true
     icon: "mdi:sprinkler"
-    web_server:
-      sorting_group_id: zones
 
   # --- Days of the week ---
   - platform: template
@@ -490,16 +485,6 @@ switch:
       - logger.log: "Irrigation paused."
     turn_off_action:
       - sprinkler.resume: irrigation
-    web_server:
-      sorting_group_id: common_controls
-  - platform: template
-    name: "Resume Irrigation"
-    id: resume_irrigation
-    icon: "mdi:play-circle"
-    lambda: return false;
-    turn_on_action:
-      - sprinkler.resume: irrigation
-      - logger.log: "Irrigation resumed."
     web_server:
       sorting_group_id: common_controls
 
@@ -703,73 +688,18 @@ text_sensor:
     web_server:
       sorting_group_id: common_measurements
   - platform: template
-    name: "Next Scheduled Event"
+    name: "Next Irrigation"
     icon: "mdi:calendar-clock"
-    entity_category: diagnostic
     update_interval: 30s
     lambda: |-
-      if (id(irrigation).active_valve().has_value()) return {"Cycle running"};
-      if (id(next_minutes) < 0) return {"No Active Schedules"};
-      return id(next_label);
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Next Irrigation Countdown"
-    icon: "mdi:clock-start"
-    entity_category: diagnostic
-    update_interval: 30s
-    lambda: |-
+      // "Mon 06:00 (in 1d 2h 05m)"
       if (id(irrigation).active_valve().has_value()) return {"Cycle running"};
       int m = id(next_minutes);
       if (m < 0) return {"No Active Schedules"};
       char buf[32];
-      if (m >= 1440) snprintf(buf, sizeof(buf), "Next in %dd %dh %02dm", m / 1440, (m % 1440) / 60, m % 60);
-      else snprintf(buf, sizeof(buf), "Next in %dh %02dm", m / 60, m % 60);
-      return {buf};
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Rain Delay Status"
-    icon: "mdi:weather-pouring"
-    update_interval: 30s
-    lambda: |-
-      if (id(irrigation_raindelay_48h_enabled).state) return {"48h Delay Active"};
-      if (id(irrigation_raindelay_24h_enabled).state) return {"24h Delay Active"};
-      return {"No Rain Delay"};
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Forecast Rain Delay"
-    icon: "mdi:weather-pouring"
-    update_interval: 30s
-    lambda: |-
-      if (id(rain_forecast_today).state) return {"Rain forecast today"};
-      return {"—"};
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Current Active Zone"
-    icon: "mdi:sprinkler-variant"
-    update_interval: 1s
-    lambda: |-
-      auto v = id(irrigation).active_valve();
-      if (!v.has_value()) return {"None"};
-      char buf[12];
-      snprintf(buf, sizeof(buf), "Zone %u", (unsigned) v.value() + 1);
-      return {buf};
-    web_server:
-      sorting_group_id: common_measurements
-  - platform: template
-    name: "Active Zone Time Remaining"
-    id: active_zone_time_remaining_text
-    icon: "mdi:clock-digital"
-    update_interval: 1s
-    lambda: |-
-      auto r = id(irrigation).time_remaining_active_valve();
-      if (!r.has_value()) return {"00:00"};
-      char buf[12];
-      snprintf(buf, sizeof(buf), "%02u:%02u", (unsigned) (r.value() / 60), (unsigned) (r.value() % 60));
-      return {buf};
+      if (m >= 1440) snprintf(buf, sizeof(buf), " (in %dd %dh %02dm)", m / 1440, (m % 1440) / 60, m % 60);
+      else snprintf(buf, sizeof(buf), " (in %dh %02dm)", m / 60, m % 60);
+      return {id(next_label) + buf};
     web_server:
       sorting_group_id: common_measurements
   - platform: template
@@ -778,9 +708,21 @@ text_sensor:
     icon: "mdi:water-pump"
     update_interval: 1s
     lambda: |-
-      if (id(irrigation).paused_valve().has_value()) return {"Paused"};
-      if (!id(irrigation).active_valve().has_value()) return {"Idle"};
-      return {id(cycle_source) == 2 ? "Scheduled" : "Manual"};
+      // "Idle", "Paused · Zone 2", or "Zone 2 · 12:34 left (Scheduled)"
+      auto paused = id(irrigation).paused_valve();
+      if (paused.has_value()) {
+        char p[24];
+        snprintf(p, sizeof(p), "Paused · Zone %u", (unsigned) paused.value() + 1);
+        return {p};
+      }
+      auto v = id(irrigation).active_valve();
+      if (!v.has_value()) return {"Idle"};
+      auto r = id(irrigation).time_remaining_active_valve();
+      unsigned left = r.has_value() ? (unsigned) r.value() : 0;
+      char buf[48];
+      snprintf(buf, sizeof(buf), "Zone %u · %02u:%02u left (%s)", (unsigned) v.value() + 1,
+               left / 60, left % 60, id(cycle_source) == 2 ? "Scheduled" : "Manual");
+      return {buf};
     web_server:
       sorting_group_id: common_measurements
 
