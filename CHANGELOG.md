@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.7 — 2026-12-11
+
+### Changed
+- Shorter device comment (the web page subtitle): `Irrigation zone controller`.
+
 ## v1.5.6 — 2026-12-11
 
 ### Changed

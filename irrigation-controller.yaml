@@ -53,10 +53,10 @@ substitutions:
 esphome:
   name: "irrigation-controller"
   friendly_name: "Irrigation Controller"
-  comment: "ui:water Irrigation Controller"
+  comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.6"
+    version: "1.5.7"
   on_boot:
     priority: -100
     then:
