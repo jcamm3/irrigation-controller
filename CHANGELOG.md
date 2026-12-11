@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.8 — 2026-12-11
+
+### Changed
+- Web page groups follow the esphome-common layout (v1.5.0): device groups, then Settings, Device, System. Status LED is in the shared **Device** group (it had no group, so it showed in a second Settings card).
+
 ## v1.5.7 — 2026-12-11
 
 ### Changed

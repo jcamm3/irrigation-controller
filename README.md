@@ -2,7 +2,7 @@
 
 A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is built on ESPHome's sprinkler component, which runs the zones in order, drives the pump with the valves, and handles pause/resume and the run-time multiplier. Schedules, rain delays and water metering are configurable from the web UI or Home Assistant.
 
-**Version 1.5.7** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.5.8** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 

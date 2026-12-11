@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.7"
+    version: "1.5.8"
   on_boot:
     priority: -100
     then:
@@ -225,6 +225,8 @@ number:
 light:
   - platform: status_led
     name: "Status LED"
+    web_server:
+      sorting_group_id: common_device
     icon: "mdi:led-off"
     id: onboard_led
     restore_mode: ALWAYS_ON
