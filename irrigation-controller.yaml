@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.8"
+    version: "1.6.0"
   on_boot:
     priority: -100
     then:
@@ -110,30 +110,11 @@ packages:
 # === Web Server ===
 web_server:
   sorting_groups:
-    - id: irrigation_status
-      name: "Irrigation Overview"
-      sorting_weight: -55
-    - id: irrigation_usage
-      name: "Water Usage"
-      sorting_weight: -50
-    - id: irrigation_control
-      name: "Manual Controls"
-      sorting_weight: -45
-    - id: irrigation_zones
-      name: "Zones"
-      sorting_weight: -40
-    - id: irrigation_duration
-      name: "Run Duration"
-      sorting_weight: -35
-    - id: irrigation_times
-      name: "Schedules"
-      sorting_weight: -30
-    - id: irrigation_days
-      name: "Active Days"
-      sorting_weight: -25
-    - id: config_settings
-      name: "Settings"
-      sorting_weight: 40
+    # Device groups, placed between the core groups from common/system.yaml
+    # (Measurements 10, Controls 20, Settings 30, Device 40, Board I/O 45, Diagnostics 50).
+    - { id: water_usage, name: "Water Usage", sorting_weight: 15 }
+    - { id: zones,       name: "Zones",       sorting_weight: 25 }
+    - { id: schedules,   name: "Schedules",   sorting_weight: 35 }
 
 # === Time ===
 time:
@@ -219,7 +200,7 @@ number:
           id: irrigation
           multiplier: !lambda return x;
     web_server:
-      sorting_group_id: config_settings
+      sorting_group_id: common_settings
 
 # === Status LED ===
 light:
@@ -238,13 +219,28 @@ light:
 # === Sprinkler Controller ===
 sprinkler:
   - id: irrigation
-    main_switch: "Start Irrigation Cycle"
-    auto_advance_switch: "Auto Advance"
-    reverse_switch: "Reverse"
+    main_switch:
+      name: "Start Irrigation Cycle"
+      web_server:
+        sorting_group_id: common_controls
+    auto_advance_switch:
+      name: "Auto Advance"
+      web_server:
+        sorting_group_id: common_settings
+    reverse_switch:
+      name: "Reverse"
+      web_server:
+        sorting_group_id: common_settings
     valve_open_delay: 5s
     valves:
-      - valve_switch: "Zone 1"
-        enable_switch: "Enable Zone 1"
+      - valve_switch:
+          name: "Zone 1"
+          web_server:
+            sorting_group_id: zones
+        enable_switch:
+          name: "Enable Zone 1"
+          web_server:
+            sorting_group_id: common_settings
         valve_switch_id: irrigation_valve_sw1
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -256,9 +252,15 @@ sprinkler:
           max_value: 240
           unit_of_measurement: min
           web_server:
-            sorting_group_id: irrigation_duration
-      - valve_switch: "Zone 2"
-        enable_switch: "Enable Zone 2"
+            sorting_group_id: common_settings
+      - valve_switch:
+          name: "Zone 2"
+          web_server:
+            sorting_group_id: zones
+        enable_switch:
+          name: "Enable Zone 2"
+          web_server:
+            sorting_group_id: common_settings
         valve_switch_id: irrigation_valve_sw2
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -270,9 +272,15 @@ sprinkler:
           max_value: 240
           unit_of_measurement: min
           web_server:
-            sorting_group_id: irrigation_duration
-      - valve_switch: "Zone 3"
-        enable_switch: "Enable Zone 3"
+            sorting_group_id: common_settings
+      - valve_switch:
+          name: "Zone 3"
+          web_server:
+            sorting_group_id: zones
+        enable_switch:
+          name: "Enable Zone 3"
+          web_server:
+            sorting_group_id: common_settings
         valve_switch_id: irrigation_valve_sw3
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -284,7 +292,7 @@ sprinkler:
           max_value: 240
           unit_of_measurement: min
           web_server:
-            sorting_group_id: irrigation_duration
+            sorting_group_id: common_settings
 
 # === Switches ===
 switch:
@@ -296,7 +304,7 @@ switch:
     name: "Pump Control"
     icon: "mdi:water-pump"
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: gpio
     id: irrigation_valve_sw1
     pin: GPIO19
@@ -304,7 +312,7 @@ switch:
     name: "Zone 1 Valve"
     icon: "mdi:sprinkler"
     web_server:
-      sorting_group_id: irrigation_zones
+      sorting_group_id: zones
   - platform: gpio
     id: irrigation_valve_sw2
     pin: GPIO18
@@ -312,7 +320,7 @@ switch:
     name: "Zone 2 Valve"
     icon: "mdi:sprinkler"
     web_server:
-      sorting_group_id: irrigation_zones
+      sorting_group_id: zones
   - platform: gpio
     id: irrigation_valve_sw3
     pin: GPIO5
@@ -320,7 +328,7 @@ switch:
     name: "Zone 3 Valve"
     icon: "mdi:sprinkler"
     web_server:
-      sorting_group_id: irrigation_zones
+      sorting_group_id: zones
 
   # --- Days of the week ---
   - platform: template
@@ -331,7 +339,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_monday
     name: "Monday"
@@ -340,7 +348,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_tuesday
     name: "Tuesday"
@@ -349,7 +357,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_wednesday
     name: "Wednesday"
@@ -358,7 +366,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_thursday
     name: "Thursday"
@@ -367,7 +375,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_friday
     name: "Friday"
@@ -376,7 +384,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_saturday
     name: "Saturday"
@@ -385,7 +393,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_days
+      sorting_group_id: schedules
 
   # --- Schedule enables ---
   - platform: template
@@ -396,7 +404,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_schedule2_enabled
     name: "Enable Schedule 2"
@@ -405,7 +413,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
   - platform: template
     id: irrigation_schedule3_enabled
     name: "Enable Schedule 3"
@@ -414,7 +422,7 @@ switch:
     restore_mode: RESTORE_DEFAULT_ON
     optimistic: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
 
   # --- Rain delays (expiry time persisted, so they survive a reboot) ---
   - platform: template
@@ -433,7 +441,7 @@ switch:
     turn_off_action:
       - lambda: id(rain24_until) = 0;
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: template
     id: irrigation_raindelay_48h_enabled
     name: "Rain Delay 48h"
@@ -450,7 +458,7 @@ switch:
     turn_off_action:
       - lambda: id(rain48_until) = 0;
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
 
   # --- Manual controls ---
   - platform: template
@@ -471,7 +479,7 @@ switch:
     turn_off_action:
       - lambda: id(scheduled_irrigation_disabled_today) = false;
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: template
     name: "Pause Irrigation"
     id: pause_irrigation
@@ -483,7 +491,7 @@ switch:
     turn_off_action:
       - sprinkler.resume: irrigation
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: template
     name: "Resume Irrigation"
     id: resume_irrigation
@@ -493,7 +501,7 @@ switch:
       - sprinkler.resume: irrigation
       - logger.log: "Irrigation resumed."
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
 
 # === Buttons ===
 button:
@@ -507,7 +515,7 @@ button:
           ESP_LOGI("manual", "Manual full cycle started.");
       - sprinkler.start_full_cycle: irrigation
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: template
     name: "Cancel Manual Cycle"
     id: manual_irrigation_cancel_btn
@@ -518,7 +526,7 @@ button:
           id(cycle_source) = 0;
           ESP_LOGI("manual", "Irrigation stopped.");
     web_server:
-      sorting_group_id: irrigation_control
+      sorting_group_id: common_controls
   - platform: template
     name: "Reset Water Usage Lifetime"
     id: reset_lifetime_usage
@@ -528,7 +536,7 @@ button:
       - lambda: id(total_gallons_used) = 0.0f;
       - component.update: water_total_gallons
     web_server:
-      sorting_group_id: irrigation_usage
+      sorting_group_id: water_usage
   - platform: template
     name: "Reset Today's Water Usage"
     id: reset_daily_usage
@@ -538,7 +546,7 @@ button:
       - lambda: id(daily_gallons_used) = 0.0f;
       - component.update: water_today_gallons
     web_server:
-      sorting_group_id: irrigation_usage
+      sorting_group_id: water_usage
 
 # === Schedule start times ===
 datetime:
@@ -551,7 +559,7 @@ datetime:
     optimistic: true
     restore_value: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
   - platform: template
     name: "Schedule 2 Start Time"
     entity_category: config
@@ -561,7 +569,7 @@ datetime:
     optimistic: true
     restore_value: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
   - platform: template
     name: "Schedule 3 Start Time"
     entity_category: config
@@ -571,7 +579,7 @@ datetime:
     optimistic: true
     restore_value: true
     web_server:
-      sorting_group_id: irrigation_times
+      sorting_group_id: schedules
 
 # === Sensors ===
 sensor:
@@ -593,7 +601,8 @@ sensor:
       filters:
         - multiply: ${flow_multiplier}
     web_server:
-      sorting_group_id: irrigation_usage
+      sorting_group_id: water_usage
+      sorting_weight: 1
   - platform: template
     name: "Total Gallons Used"
     id: water_total_gallons
@@ -605,7 +614,8 @@ sensor:
     update_interval: 60s
     lambda: return id(total_gallons_used);
     web_server:
-      sorting_group_id: irrigation_usage
+      sorting_group_id: water_usage
+      sorting_weight: 3
   - platform: template
     name: "Total Gallons Today"
     id: water_today_gallons
@@ -617,7 +627,8 @@ sensor:
     update_interval: 60s
     lambda: return id(daily_gallons_used);
     web_server:
-      sorting_group_id: irrigation_usage
+      sorting_group_id: water_usage
+      sorting_weight: 2
 
 # === Binary Sensors ===
 binary_sensor:
@@ -628,7 +639,7 @@ binary_sensor:
     device_class: running
     lambda: return id(irrigation).active_valve().has_value();
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Flow Active"
     id: flow_active
@@ -636,13 +647,13 @@ binary_sensor:
     device_class: running
     lambda: return id(water_flow_rate).state > 0.1;
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: homeassistant
     name: "Rain Forecast Today"
     entity_id: binary_sensor.will_it_rain_today_owm
     id: rain_forecast_today
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
 
 # === Text Sensors ===
 text_sensor:
@@ -651,7 +662,7 @@ text_sensor:
     entity_id: weather.home
     id: weather_condition
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Irrigation Daily Summary"
     id: irrigation_daily_summary
@@ -690,7 +701,7 @@ text_sensor:
       s += buf;
       return s;
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Next Scheduled Event"
     icon: "mdi:calendar-clock"
@@ -701,7 +712,7 @@ text_sensor:
       if (id(next_minutes) < 0) return {"No Active Schedules"};
       return id(next_label);
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Next Irrigation Countdown"
     icon: "mdi:clock-start"
@@ -716,7 +727,7 @@ text_sensor:
       else snprintf(buf, sizeof(buf), "Next in %dh %02dm", m / 60, m % 60);
       return {buf};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Rain Delay Status"
     icon: "mdi:weather-pouring"
@@ -726,7 +737,7 @@ text_sensor:
       if (id(irrigation_raindelay_24h_enabled).state) return {"24h Delay Active"};
       return {"No Rain Delay"};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Forecast Rain Delay"
     icon: "mdi:weather-pouring"
@@ -735,7 +746,7 @@ text_sensor:
       if (id(rain_forecast_today).state) return {"Rain forecast today"};
       return {"—"};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Current Active Zone"
     icon: "mdi:sprinkler-variant"
@@ -747,7 +758,7 @@ text_sensor:
       snprintf(buf, sizeof(buf), "Zone %u", (unsigned) v.value() + 1);
       return {buf};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Active Zone Time Remaining"
     id: active_zone_time_remaining_text
@@ -760,7 +771,7 @@ text_sensor:
       snprintf(buf, sizeof(buf), "%02u:%02u", (unsigned) (r.value() / 60), (unsigned) (r.value() % 60));
       return {buf};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
   - platform: template
     name: "Irrigation Status"
     id: irrigation_mode
@@ -771,7 +782,7 @@ text_sensor:
       if (!id(irrigation).active_valve().has_value()) return {"Idle"};
       return {id(cycle_source) == 2 ? "Scheduled" : "Manual"};
     web_server:
-      sorting_group_id: irrigation_status
+      sorting_group_id: common_measurements
 
 # === Scripts ===
 script:

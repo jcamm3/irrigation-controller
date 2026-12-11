@@ -2,6 +2,14 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.6.0 — 2026-12-11
+
+### Changed
+- Web page uses the esphome-common v2.0.0 core groups: Measurements, Controls, Settings, Device, Board I/O, Diagnostics (empty ones are not shown). Device groups: Water Usage, Zones, Schedules. The old device-specific groups and the System group are gone; Restart and Safe Mode are under Device.
+- The top card shows the main readings first.
+- Requires esphome-common v2.0.0: copy its `system.yaml` into `common/` together with this file.
+- The sprinkler's switches (Start Irrigation Cycle, Auto Advance, Reverse, Zone 1–3, Enable Zone 1–3) are written as full switch entries so they can carry a web page group; names are unchanged.
+
 ## v1.5.8 — 2026-12-11
 
 ### Changed
