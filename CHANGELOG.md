@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.6 — 2026-12-11
+
+### Changed
+- Entity names have no emoji icons, matching the section headers: for example `Start Irrigation Cycle`, `Zone 1`, `Enable Zone 1`, `Monday`, `Rain Delay 24h`. The rain status text reads `Rain forecast today`. ESPHome builds an entity's unique ID from its name, so an existing Home Assistant install sees these as new entities: delete the old, unavailable ones under the device page.
+
 ## v1.5.5 — 2026-12-11
 
 ### Changed

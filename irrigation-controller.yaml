@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation Controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.5"
+    version: "1.5.6"
   on_boot:
     priority: -100
     then:
@@ -204,7 +204,7 @@ globals:
 number:
   - platform: template
     id: seasonal_adjustment_factor
-    name: "📈 Seasonal Adjustment"
+    name: "Seasonal Adjustment"
     unit_of_measurement: "x"
     icon: "mdi:sprout"
     min_value: 0.5
@@ -236,13 +236,13 @@ light:
 # === Sprinkler Controller ===
 sprinkler:
   - id: irrigation
-    main_switch: "🚀 Start Irrigation Cycle"
+    main_switch: "Start Irrigation Cycle"
     auto_advance_switch: "Auto Advance"
     reverse_switch: "Reverse"
     valve_open_delay: 5s
     valves:
-      - valve_switch: "💧 Zone 1"
-        enable_switch: "🔁 Enable Zone 1"
+      - valve_switch: "Zone 1"
+        enable_switch: "Enable Zone 1"
         valve_switch_id: irrigation_valve_sw1
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -255,8 +255,8 @@ sprinkler:
           unit_of_measurement: min
           web_server:
             sorting_group_id: irrigation_duration
-      - valve_switch: "💧 Zone 2"
-        enable_switch: "🔁 Enable Zone 2"
+      - valve_switch: "Zone 2"
+        enable_switch: "Enable Zone 2"
         valve_switch_id: irrigation_valve_sw2
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -269,8 +269,8 @@ sprinkler:
           unit_of_measurement: min
           web_server:
             sorting_group_id: irrigation_duration
-      - valve_switch: "💧 Zone 3"
-        enable_switch: "🔁 Enable Zone 3"
+      - valve_switch: "Zone 3"
+        enable_switch: "Enable Zone 3"
         valve_switch_id: irrigation_valve_sw3
         pump_switch_id: irrigation_pump_sw
         run_duration_number:
@@ -291,7 +291,7 @@ switch:
     id: irrigation_pump_sw
     pin: GPIO21
     restore_mode: ALWAYS_OFF
-    name: "🟢 Pump Control"
+    name: "Pump Control"
     icon: "mdi:water-pump"
     web_server:
       sorting_group_id: irrigation_control
@@ -323,7 +323,7 @@ switch:
   # --- Days of the week ---
   - platform: template
     id: irrigation_sunday
-    name: "📅 Sunday"
+    name: "Sunday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -332,7 +332,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_monday
-    name: "📅 Monday"
+    name: "Monday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -341,7 +341,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_tuesday
-    name: "📅 Tuesday"
+    name: "Tuesday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -350,7 +350,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_wednesday
-    name: "📅 Wednesday"
+    name: "Wednesday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -359,7 +359,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_thursday
-    name: "📅 Thursday"
+    name: "Thursday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -368,7 +368,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_friday
-    name: "📅 Friday"
+    name: "Friday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -377,7 +377,7 @@ switch:
       sorting_group_id: irrigation_days
   - platform: template
     id: irrigation_saturday
-    name: "📅 Saturday"
+    name: "Saturday"
     icon: "mdi:calendar-range"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -388,7 +388,7 @@ switch:
   # --- Schedule enables ---
   - platform: template
     id: irrigation_schedule1_enabled
-    name: "🕒 Enable Schedule 1"
+    name: "Enable Schedule 1"
     icon: "mdi:clock-outline"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -397,7 +397,7 @@ switch:
       sorting_group_id: irrigation_times
   - platform: template
     id: irrigation_schedule2_enabled
-    name: "🕒 Enable Schedule 2"
+    name: "Enable Schedule 2"
     icon: "mdi:clock-outline"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -406,7 +406,7 @@ switch:
       sorting_group_id: irrigation_times
   - platform: template
     id: irrigation_schedule3_enabled
-    name: "🕒 Enable Schedule 3"
+    name: "Enable Schedule 3"
     icon: "mdi:clock-outline"
     entity_category: config
     restore_mode: RESTORE_DEFAULT_ON
@@ -417,7 +417,7 @@ switch:
   # --- Rain delays (expiry time persisted, so they survive a reboot) ---
   - platform: template
     id: irrigation_raindelay_24h_enabled
-    name: "🌧️ Rain Delay 24h"
+    name: "Rain Delay 24h"
     icon: "mdi:weather-cloudy-clock"
     lambda: |-
       auto now = id(sntp_time).now();
@@ -434,7 +434,7 @@ switch:
       sorting_group_id: irrigation_control
   - platform: template
     id: irrigation_raindelay_48h_enabled
-    name: "🌧️ Rain Delay 48h"
+    name: "Rain Delay 48h"
     icon: "mdi:weather-cloudy-clock"
     lambda: |-
       auto now = id(sntp_time).now();
@@ -730,7 +730,7 @@ text_sensor:
     icon: "mdi:weather-pouring"
     update_interval: 30s
     lambda: |-
-      if (id(rain_forecast_today).state) return {"☔ Rain forecast today"};
+      if (id(rain_forecast_today).state) return {"Rain forecast today"};
       return {"—"};
     web_server:
       sorting_group_id: irrigation_status
