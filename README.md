@@ -2,7 +2,7 @@
 
 A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is built on ESPHome's sprinkler component, which runs the zones in order, drives the pump with the valves, and handles pause/resume and the run-time multiplier. Schedules, rain delays and water metering are configurable from the web UI or Home Assistant.
 
-**Version 1.5.4** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
+**Version 1.5.5** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
 ## Features
 
@@ -59,7 +59,7 @@ At each enabled start time on an enabled day, the controller starts a full cycle
 
 ## Water Metering
 
-**Water Flow Rate** comes from the pulse meter. **Total Gallons Today** resets at midnight and **Total Gallons Used** is the lifetime total; both are saved on the device, so a reboot doesn't lose them. Each has a reset button under **💧 Water Usage**. To use a different flow meter, change `flow_multiplier` at the top of `irrigation-controller.yaml`.
+**Water Flow Rate** comes from the pulse meter. **Total Gallons Today** resets at midnight and **Total Gallons Used** is the lifetime total; both are saved on the device, so a reboot doesn't lose them. Each has a reset button under **Water Usage**. To use a different flow meter, change `flow_multiplier` at the top of `irrigation-controller.yaml`.
 
 ## License
 

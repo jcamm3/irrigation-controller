@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation Controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.5.4"
+    version: "1.5.5"
   on_boot:
     priority: -100
     then:
@@ -111,28 +111,28 @@ packages:
 web_server:
   sorting_groups:
     - id: irrigation_status
-      name: "🌱 Irrigation Overview"
+      name: "Irrigation Overview"
       sorting_weight: -55
     - id: irrigation_usage
-      name: "💧 Water Usage"
+      name: "Water Usage"
       sorting_weight: -50
     - id: irrigation_control
-      name: "🟢 Manual Controls"
+      name: "Manual Controls"
       sorting_weight: -45
     - id: irrigation_zones
-      name: "🚿 Zones"
+      name: "Zones"
       sorting_weight: -40
     - id: irrigation_duration
-      name: "⏱️ Run Duration"
+      name: "Run Duration"
       sorting_weight: -35
     - id: irrigation_times
-      name: "🕒 Schedules"
+      name: "Schedules"
       sorting_weight: -30
     - id: irrigation_days
-      name: "📅 Active Days"
+      name: "Active Days"
       sorting_weight: -25
     - id: config_settings
-      name: "⚙️ Settings"
+      name: "Settings"
       sorting_weight: 40
 
 # === Time ===
