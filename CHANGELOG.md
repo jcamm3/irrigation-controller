@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.5.4 — 2026-12-11
+
+### Changed
+- Web page: uses the shared esphome-common page (`ui/`, esphome-common v1.3.0). `esphome: comment:` starts with `ui:water`, which picks the device drawing.
+
 ## v1.5.3 — 2026-12-08
 
 ### Changed
