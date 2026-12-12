@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Irrigation Controller
 #  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
-#  Version:           1.8.0
+#  Version:           1.9.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.8.0"
+    version: "1.9.0"
   on_boot:
     priority: -100
     then:
@@ -525,7 +525,7 @@ button:
     web_server:
       sorting_group_id: common_controls
   - platform: template
-    name: "Reset Water Usage Lifetime"
+    name: "Reset Lifetime Water"
     id: reset_lifetime_usage
     icon: "mdi:counter"
     entity_category: config
@@ -535,7 +535,7 @@ button:
     web_server:
       sorting_group_id: water_usage
   - platform: template
-    name: "Reset Today's Water Usage"
+    name: "Reset Today's Water"
     id: reset_daily_usage
     icon: "mdi:counter"
     entity_category: config
@@ -548,7 +548,7 @@ button:
 # === Schedule start times ===
 datetime:
   - platform: template
-    name: "Schedule 1 Start Time"
+    name: "Schedule 1 Start"
     entity_category: config
     id: irrigation_s1t
     icon: "mdi:clock"
@@ -558,7 +558,7 @@ datetime:
     web_server:
       sorting_group_id: schedules
   - platform: template
-    name: "Schedule 2 Start Time"
+    name: "Schedule 2 Start"
     entity_category: config
     id: irrigation_s2t
     icon: "mdi:clock"
@@ -568,7 +568,7 @@ datetime:
     web_server:
       sorting_group_id: schedules
   - platform: template
-    name: "Schedule 3 Start Time"
+    name: "Schedule 3 Start"
     entity_category: config
     id: irrigation_s3t
     icon: "mdi:clock"
@@ -661,7 +661,7 @@ text_sensor:
     web_server:
       sorting_group_id: common_measurements
   - platform: template
-    name: "Irrigation Daily Summary"
+    name: "Daily Summary"
     id: irrigation_daily_summary
     icon: "mdi:calendar-today"
     update_interval: 30s

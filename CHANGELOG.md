@@ -2,6 +2,14 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.9.0 — 2026-12-12
+
+### Changed
+- Shorter entity names, so they fit on one line on the web page and in Home Assistant. Units move out of the names into the unit shown beside the value. Reset Water Usage Lifetime → **Reset Lifetime Water**; Reset Today's Water Usage → **Reset Today's Water**; Irrigation Daily Summary → **Daily Summary**; Schedule 1 Start Time → **Schedule 1 Start**; Schedule 2 Start Time → **Schedule 2 Start**; Schedule 3 Start Time → **Schedule 3 Start**.
+
+### Upgrading
+- Each renamed entity appears in Home Assistant as a new entity. Give it the old entity's ID (delete the old one first) to keep its history and every automation and dashboard that uses it.
+
 ## v1.8.0 — 2026-12-12
 
 ### Added
