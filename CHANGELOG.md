@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.7.1 — 2026-12-12
+
+### Changed
+- Wi-Fi `reboot_timeout: 0s`: the controller no longer reboots (and closes its valves) after 15 minutes without Wi-Fi. Needs esphome-common v2.5.0 for the matching Home Assistant setting.
+
 ## v1.7.0 — 2026-12-11
 
 ### Changed
