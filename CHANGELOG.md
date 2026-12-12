@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.8.0 — 2026-12-12
+
+### Added
+- **Power Switch** (esphome-common `power.yaml`), first row of Controls. Off: any running or paused cycle is shut down (valves and pump off), scheduled and manual starts are blocked, and Irrigation Status shows "Off". On: schedules run again; a stopped cycle is not restarted on its own. **Pause Irrigation** is unchanged and separate, for pausing a cycle during maintenance. Needs esphome-common v2.6.0 (`power.yaml`).
+
 ## v1.7.1 — 2026-12-12
 
 ### Changed

@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Irrigation Controller
 #  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
-#  Version:           1.7.1
+#  Version:           1.8.0
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.7.1"
+    version: "1.8.0"
   on_boot:
     priority: -100
     then:
@@ -109,6 +109,7 @@ captive_portal:
 packages:
   web_ui: !include common/web_ui.yaml
   system: !include common/system.yaml
+  power: !include common/power.yaml
 
 # === Web Server ===
 web_server:
@@ -498,10 +499,18 @@ button:
     id: irrigation_manual_cycle_btn
     icon: "mdi:play-circle"
     on_press:
-      - lambda: |-
-          id(cycle_source) = 1;
-          ESP_LOGI("manual", "Manual full cycle started.");
-      - sprinkler.start_full_cycle: irrigation
+      - if:
+          condition:
+            switch.is_off: power_switch
+          then:
+            - logger.log:
+                level: WARN
+                format: "Manual cycle not started: the Power Switch is off."
+          else:
+            - lambda: |-
+                id(cycle_source) = 1;
+                ESP_LOGI("manual", "Manual full cycle started.");
+            - sprinkler.start_full_cycle: irrigation
     web_server:
       sorting_group_id: common_controls
   - platform: template
@@ -711,7 +720,8 @@ text_sensor:
     icon: "mdi:water-pump"
     update_interval: 1s
     lambda: |-
-      // "Idle", "Paused · Zone 2", or "Zone 2 · 12:34 left (Scheduled)"
+      // "Off", "Idle", "Paused · Zone 2", or "Zone 2 · 12:34 left (Scheduled)"
+      if (!id(power_switch).state) return {"Off"};
       auto paused = id(irrigation).paused_valve();
       if (paused.has_value()) {
         char p[24];
@@ -731,10 +741,24 @@ text_sensor:
 
 # === Scripts ===
 script:
+  # Power Switch (common/power.yaml). Off: any running or paused cycle is shut
+  # down (valves and pump off), and scheduled and manual starts are blocked
+  # until it is back on; Irrigation Status shows "Off". On: schedules run again.
+  # A cycle that was stopped is not restarted on its own. Schedules, durations
+  # and day switches are saved settings and are not touched.
+  # Pause Irrigation stays separate: it pauses a cycle for maintenance.
+  - id: power_off
+    then:
+      - sprinkler.shutdown: irrigation
+      - lambda: 'id(cycle_source) = 0;'
+  - id: power_on
+    then:
+      - logger.log: "Schedules active"
   # Runs every minute: start a full cycle if a schedule matches now.
   - id: check_schedules
     then:
       - lambda: |-
+          if (!id(power_switch).state) return;   // Power Switch off: no scheduled starts
           auto now = id(sntp_time).now();
           if (!now.is_valid()) return;
           bool day_on[7] = {id(irrigation_sunday).state, id(irrigation_monday).state,
