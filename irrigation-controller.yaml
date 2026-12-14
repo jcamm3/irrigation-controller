@@ -1,7 +1,7 @@
 #**************************************************************
 #  Project:           Irrigation Controller
 #  Device/Board:      LilyGO T-Relay (ESP32, esp32dev)
-#  Version:           1.9.0
+#  Version:           1.9.1
 #  Author:            John Camm
 #  Last Updated:      2026-12-12
 #**************************************************************
@@ -56,7 +56,7 @@ esphome:
   comment: "ui:water Irrigation zone controller"
   project:
     name: "jcamm3.irrigation-controller"
-    version: "1.9.0"
+    version: "1.9.1"
   on_boot:
     priority: -100
     then:
@@ -75,8 +75,8 @@ esp32:
     type: arduino
 
 # === Logging ===
-logger:
-  level: INFO
+# Logging comes from common/system.yaml: compiled at DEBUG, shown from INFO,
+# with a Log Level select in Diagnostics to change it while the device runs.
 
 # === Home Assistant API and OTA ===
 api:
