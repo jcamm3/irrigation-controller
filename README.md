@@ -4,6 +4,8 @@ A three-zone irrigation controller on a LilyGO T-Relay running ESPHome. It is bu
 
 **Version 1.9.0** · [Changelog](CHANGELOG.md) · Requires ESPHome 2026.9 or newer
 
+![Web page (example readings)](docs/web-ui.png)
+
 ## Features
 
 - 3 zones with their own run time (1–240 min) and enable switch, plus a shared pump relay
