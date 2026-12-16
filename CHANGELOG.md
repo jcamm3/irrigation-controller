@@ -2,6 +2,11 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.10.1 — 2026-12-15
+
+### Changed
+- The SNTP clock comes from esphome-common v2.12.0 (`time.yaml`) instead of the device's own copy. Same servers, time zone and id (`sntp_time`), so nothing changes on the device. The every-minute schedule check and the midnight reset are added to it with `!extend sntp_time`.
+
 ## v1.10.0 — 2026-12-15
 
 ### Added
