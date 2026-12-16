@@ -2,6 +2,14 @@
 
 All notable changes to the Irrigation Controller. The version matches `project: version` in the YAML.
 
+## v1.10.0 — 2026-12-15
+
+### Added
+- Browser upload (`ota: platform: web_server`), behind the web login: the web page now has a **Firmware update** card.
+
+### Changed
+- `wifi: reboot_timeout: 0s` now comes from esphome-common v2.11.0 (`system.yaml`); the device's own line is removed. No change in behaviour.
+
 ## v1.9.1 — 2026-12-14
 
 ### Changed
